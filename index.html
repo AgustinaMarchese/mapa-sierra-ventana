@@ -110,6 +110,25 @@
   #chatIn{flex:1;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit}
   #chatForm button{border:none;background:#1f2a24;color:#fff;border-radius:10px;padding:0 14px;font-weight:600;cursor:pointer}
   @media (max-width:760px){#chatBtn{bottom:72px;right:12px}#chat{right:12px;left:12px;width:auto;bottom:128px;height:calc(100vh - 200px)}}
+  /* Filtros de alojamientos */
+  #fa{border-bottom:1px solid var(--line);padding:0 18px}
+  #fa summary{cursor:pointer;padding:10px 0;font-size:14px;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center}
+  #fa summary::-webkit-details-marker{display:none}
+  #fa summary .cnt{font-weight:500;color:var(--muted);font-size:12px}
+  #fa .fbody{padding-bottom:12px;display:flex;flex-direction:column;gap:10px}
+  #fa .fbody>*{min-width:0}
+  #sidebar{overflow-y:auto;overflow-x:hidden}
+  #sidebar #list{flex:none;overflow:visible}
+  #toggle{position:sticky;top:0;background:#fff;z-index:2}
+  #fa .lbl{font-size:11px;color:var(--muted);margin-bottom:4px}
+  #fa .row{display:flex;flex-wrap:wrap;gap:5px}
+  #fa .t{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer;font-family:inherit;color:var(--ink)}
+  #fa .t.on{background:#1f2a24;color:#fff;border-color:#1f2a24}
+  #fa select{font-size:14px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;font-family:inherit;width:100%}
+  #fa input[type=range]{width:100%}
+  #fa .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #fa .foot{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}
+  #fa .foot button{border:none;background:none;color:#2563eb;font-weight:600;cursor:pointer;font-size:12px;font-family:inherit}
 </style>
 </head>
 <body>
@@ -122,6 +141,20 @@
       <div class="stats" id="stats"></div>
     </header>
     <div class="filters" id="filters"></div>
+    <details id="fa" open>
+      <summary>🏡 Filtrar alojamientos <span class="cnt" id="faCnt"></span></summary>
+      <div class="fbody">
+        <div><div class="lbl">Estado de la consulta</div><div class="row" id="faGrupo"></div></div>
+        <div><div class="lbl">Precio y pileta</div><div class="row" id="faRapidos"></div></div>
+        <div><div class="lbl">Precio máximo (4 noches): <b id="faPrecioTxt"></b></div><input type="range" id="faPrecio" min="300000" max="1200000" step="20000"></div>
+        <div><div class="lbl">Tiene (confirmado)</div><div class="row" id="faServ"></div></div>
+        <div class="two">
+          <div><div class="lbl">Zona</div><select id="faZona"><option value="">Todas</option></select></div>
+          <div><div class="lbl">Ordenar</div><select id="faOrden"><option value="estado">Por estado</option><option value="precio">Precio ↑</option><option value="nombre">Nombre A-Z</option></select></div>
+        </div>
+        <div class="foot"><span id="faRes"></span><button type="button" id="faReset">Limpiar filtros</button></div>
+      </div>
+    </details>
     <div class="search"><input id="q" type="search" placeholder="Buscar lugar…"></div>
     <div id="list"></div>
     <div class="legend">
@@ -643,7 +676,7 @@ ALOJAMIENTOS.forEach(a => {
   const m = L.marker([a.lat, a.lng], { icon: icono("alojamiento", a.coordAprox, a.grupo), title: a.nombre })
     .bindPopup(popupAlojamiento(a), { maxWidth: 320 }).addTo(capas.alojamiento);
   const sub = `${a.zona} · ${a.precioTotal != null ? fmt(a.precioTotal) : "sin precio"}`;
-  registros.push({ cat: "alojamiento", nombre: a.nombre, sub, marker: m, extra: estadoBadge(a.estado) + presupuestoBadge(a.precioTotal) });
+  registros.push({ cat: "alojamiento", nombre: a.nombre, sub, marker: m, a, extra: estadoBadge(a.estado) + presupuestoBadge(a.precioTotal) });
 });
 LUGARES.forEach(p => {
   const m = L.marker([p.lat, p.lng], { icon: icono(p.cat, p.coordAprox), title: p.nombre })
@@ -678,6 +711,85 @@ Object.entries(CATEGORIAS).forEach(([k, c]) => {
   legend.insertAdjacentHTML("beforeend", `<span><i style="background:${c.color}"></i>${c.nombre}</span>`);
 });
 
+/* --- Filtros de alojamientos ---------------------------------------
+   Todo se calcula con los campos de ALOJAMIENTOS: grupo, precioTotal,
+   pileta, incluye{}, equipamiento, mascotas y zona.                    */
+const nrm = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const GRUPOS = [
+  { k: "directa", t: "Respondieron" }, { k: "online", t: "Solo tarifa online" },
+  { k: "contacto", t: "Esperando respuesta" }, { k: "descartado", t: "Descartadas" }
+];
+const grupoDe = a => a.grupo || "directa";
+const FILT_SERV = [
+  { t: "Parrilla", key: "parrilla", re: /parrilla/ }, { t: "Wi-Fi", key: "wifi", re: /wi-?fi/ },
+  { t: "Cochera", key: "cochera", re: /cochera|estacionamiento/ }, { t: "Aire", key: "aire", re: /a\/a|aire acondicionado|split/ },
+  { t: "Cocina", key: "cocina", re: /cocina|kitchenette/ }, { t: "Ropa blanca", key: "ropaBlanca", re: /ropa blanca|ropa de cama/ },
+  { t: "Desayuno", key: "desayuno", re: /desayuno/ }, { t: "Hidromasaje", re: /hidromasaje|jacuzzi/ },
+  { t: "Acepta mascotas", fn: a => /^permitid|^si/.test(nrm(a.mascotas)) }
+];
+function tieneServ(a, sv) {
+  if (sv.fn) return sv.fn(a);
+  const v = sv.key ? a.incluye?.[sv.key] : undefined;
+  if (v === false) return false;
+  if (v === true || (typeof v === "string" && v)) return true;
+  return sv.re.test(nrm([a.equipamiento, a.precioNota, a.pileta, ...(a.opciones || []).map(o => o.nombre)].join(" ")));
+}
+const esClimatizada = a => { const p = nrm(a.pileta); return /climatizad/.test(p) && !/no climatiz|sin climatiz|jacuzzi climatiz|si es climatiz|climatizacion a confirmar/.test(p); };
+const PRECIO_MAX = 1200000;
+const FA0 = () => ({ grupos: new Set(["directa", "online", "contacto"]), presu: false, conPrecio: false, clima: false, precio: PRECIO_MAX, serv: new Set(), zona: "", orden: "estado" });
+let FA = FA0();
+const RAPIDOS = [
+  { k: "presu", t: "✅ Entra en presupuesto" }, { k: "conPrecio", t: "Con precio" }, { k: "clima", t: "🌡️ Pileta climatizada" }
+];
+function pasaFiltro(a) {
+  if (!FA.grupos.has(grupoDe(a))) return false;
+  if (FA.conPrecio && a.precioTotal == null) return false;
+  if (FA.presu && !(a.precioTotal != null && a.precioTotal <= VIAJE.topeTotal)) return false;
+  if (FA.precio < PRECIO_MAX && a.precioTotal != null && a.precioTotal > FA.precio) return false;
+  if (FA.clima && !esClimatizada(a)) return false;
+  for (const i of FA.serv) if (!tieneServ(a, FILT_SERV[i])) return false;
+  if (FA.zona && a.zona !== FA.zona) return false;
+  return true;
+}
+function toggleBtn(cont, label, isOn, onClick) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "t" + (isOn() ? " on" : ""); b.textContent = label;
+  b.onclick = () => { onClick(); b.classList.toggle("on", isOn()); aplicarFiltros(); };
+  cont.appendChild(b);
+}
+function armarFiltros() {
+  const g = document.getElementById("faGrupo"), r = document.getElementById("faRapidos"), sv = document.getElementById("faServ");
+  g.innerHTML = r.innerHTML = sv.innerHTML = "";
+  GRUPOS.forEach(x => toggleBtn(g, `${x.t} (${ALOJAMIENTOS.filter(a => grupoDe(a) === x.k).length})`, () => FA.grupos.has(x.k), () => FA.grupos.has(x.k) ? FA.grupos.delete(x.k) : FA.grupos.add(x.k)));
+  RAPIDOS.forEach(x => toggleBtn(r, x.t, () => FA[x.k], () => FA[x.k] = !FA[x.k]));
+  FILT_SERV.forEach((x, i) => toggleBtn(sv, x.t, () => FA.serv.has(i), () => FA.serv.has(i) ? FA.serv.delete(i) : FA.serv.add(i)));
+  const z = document.getElementById("faZona");
+  z.innerHTML = `<option value="">Todas</option>` + [...new Set(ALOJAMIENTOS.map(a => a.zona))].sort().map(x => `<option>${x}</option>`).join("");
+  z.value = FA.zona; document.getElementById("faOrden").value = FA.orden;
+  document.getElementById("faPrecio").value = FA.precio;
+}
+function aplicarFiltros() {
+  let n = 0;
+  registros.filter(x => x.cat === "alojamiento").forEach(x => {
+    const ok = pasaFiltro(x.a); x.oculto = !ok; if (ok) n++;
+    if (ok) capas.alojamiento.addLayer(x.marker); else capas.alojamiento.removeLayer(x.marker);
+  });
+  document.getElementById("faPrecioTxt").textContent = FA.precio >= PRECIO_MAX ? "sin límite" : fmt(FA.precio);
+  document.getElementById("faRes").textContent = `Mostrando ${n} de ${ALOJAMIENTOS.length}`;
+  document.getElementById("faCnt").textContent = `${n}/${ALOJAMIENTOS.length}`;
+  renderLista();
+}
+document.getElementById("faPrecio").addEventListener("input", e => { FA.precio = +e.target.value; aplicarFiltros(); });
+document.getElementById("faZona").addEventListener("change", e => { FA.zona = e.target.value; aplicarFiltros(); });
+document.getElementById("faOrden").addEventListener("change", e => { FA.orden = e.target.value; aplicarFiltros(); });
+document.getElementById("faReset").onclick = () => { FA = FA0(); armarFiltros(); aplicarFiltros(); };
+const ORDEN_GRUPO = { directa: 0, online: 1, contacto: 2, descartado: 3 };
+function ordenar(items) {
+  if (FA.orden === "precio") return items.sort((x, y) => (x.a.precioTotal ?? 1e12) - (y.a.precioTotal ?? 1e12));
+  if (FA.orden === "nombre") return items.sort((x, y) => x.nombre.localeCompare(y.nombre, "es"));
+  return items.sort((x, y) => ORDEN_GRUPO[grupoDe(x.a)] - ORDEN_GRUPO[grupoDe(y.a)]);
+}
+
 const lista = document.getElementById("list");
 const q = document.getElementById("q");
 q.addEventListener("input", renderLista);
@@ -687,7 +799,8 @@ function renderLista() {
   lista.innerHTML = "";
   Object.entries(CATEGORIAS).forEach(([k, c]) => {
     if (!activos.has(k)) return;
-    const items = registros.filter(r => r.cat === k && (!term || (r.nombre + " " + r.sub).toLowerCase().includes(term)));
+    let items = registros.filter(r => r.cat === k && !r.oculto && (!term || (r.nombre + " " + r.sub).toLowerCase().includes(term)));
+    if (k === "alojamiento") items = ordenar(items);
     if (!items.length) return;
     lista.insertAdjacentHTML("beforeend", `<div class="group-title"><span class="dot" style="width:8px;height:8px;border-radius:50%;background:${c.color}"></span>${c.nombre}</div>`);
     items.forEach(r => {
@@ -704,7 +817,8 @@ function renderLista() {
     });
   });
 }
-renderLista();
+armarFiltros();
+aplicarFiltros();
 
 /* --- Ajustar vista a todos los puntos --- */
 map.fitBounds(L.latLngBounds(registros.map(r => r.marker.getLatLng())).pad(0.08));
