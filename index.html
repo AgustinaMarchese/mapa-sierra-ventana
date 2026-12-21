@@ -160,7 +160,7 @@
     <div class="legend">
       <b>Leyenda</b>
       <div class="row" id="legend"></div>
-      <div class="approx">Alojamientos: <span style="color:#2563eb">●</span> respondieron · <span style="color:#60a5fa">●</span> solo tarifa online · <span style="color:#94a3b8">●</span> sin respuesta · <span style="color:#6b7280;opacity:.6">●</span> descartado.</div>
+      <div class="approx">Alojamientos: <span style="color:#2563eb">●</span> respondieron · <span style="color:#60a5fa">●</span> solo tarifa online · <span style="color:#94a3b8">●</span> sin respuesta. Las descartadas y las que se pasan del presupuesto no se muestran.</div>
       <div class="approx">Borde punteado en el pin = coordenada aproximada (verificar en Google Maps).</div>
     </div>
   </aside>
@@ -667,6 +667,13 @@ function popupLugar(p) {
   </div>`;
 }
 
+/* --- Ocultar siempre descartadas y fuera de presupuesto ---
+   Siguen guardadas en OCULTAS (por si cambia algo), pero no se muestran
+   en el mapa, la lista, los filtros ni el chat.                         */
+const fueraDePresu = a => a.precioTotal != null && a.precioTotal > VIAJE.topeTotal;
+const OCULTAS = ALOJAMIENTOS.filter(a => a.grupo === "descartado" || fueraDePresu(a));
+for (let i = ALOJAMIENTOS.length - 1; i >= 0; i--) if (OCULTAS.includes(ALOJAMIENTOS[i])) ALOJAMIENTOS.splice(i, 1);
+
 /* --- Construcción de capas --- */
 const capas = {};
 const registros = []; // {cat, nombre, sub, marker, html}
@@ -688,7 +695,8 @@ LUGARES.forEach(p => {
 /* --- Estadísticas --- */
 const enPresu = ALOJAMIENTOS.filter(a => a.precioTotal != null && a.precioTotal <= VIAJE.topeTotal).length;
 document.getElementById("stats").innerHTML = `
-  <div class="stat">🏡 <b>${ALOJAMIENTOS.length}</b> alojamientos cargados</div>
+  <div class="stat">🏡 <b>${ALOJAMIENTOS.length}</b> alojamientos en carrera</div>
+  <div class="stat" title="${OCULTAS.map(a => a.nombre).join(", ")}">🙈 <b>${OCULTAS.length}</b> ocultos (descartados o fuera de presupuesto)</div>
   <div class="stat">📞 <b>${ALOJAMIENTOS.filter(a => !a.grupo || a.grupo === "directa").length}</b> con respuesta</div>
   <div class="stat">✅ <b>${enPresu}</b> en presupuesto</div>
   <div class="stat">Tope: <b>${fmt(VIAJE.topeTotal)}</b></div>`;
@@ -717,7 +725,7 @@ Object.entries(CATEGORIAS).forEach(([k, c]) => {
 const nrm = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const GRUPOS = [
   { k: "directa", t: "Respondieron" }, { k: "online", t: "Solo tarifa online" },
-  { k: "contacto", t: "Esperando respuesta" }, { k: "descartado", t: "Descartadas" }
+  { k: "contacto", t: "Esperando respuesta" }
 ];
 const grupoDe = a => a.grupo || "directa";
 const FILT_SERV = [
