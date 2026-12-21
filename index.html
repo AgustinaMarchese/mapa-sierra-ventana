@@ -127,6 +127,7 @@
     <div class="legend">
       <b>Leyenda</b>
       <div class="row" id="legend"></div>
+      <div class="approx">Alojamientos: <span style="color:#2563eb">●</span> respondieron · <span style="color:#60a5fa">●</span> solo tarifa online · <span style="color:#94a3b8">●</span> sin respuesta · <span style="color:#6b7280;opacity:.6">●</span> descartado.</div>
       <div class="approx">Borde punteado en el pin = coordenada aproximada (verificar en Google Maps).</div>
     </div>
   </aside>
@@ -190,6 +191,8 @@ const CATEGORIAS = {
      telefono      número para llamar (con código de área)
      whatsapp      (opcional) número para WhatsApp en formato 549XXXXXXXXXX
      pendientes    lista de cosas a confirmar con el dueño
+     grupo         "directa" (respondieron) | "online" (solo tarifa de referencia)
+                   | "contacto" (sin respuesta) | "descartado"  -> cambia el color del pin
    ===================================================================== */
 const ALOJAMIENTOS = [
   {
@@ -201,14 +204,14 @@ const ALOJAMIENTOS = [
     mapsUrl: "https://maps.app.goo.gl/zhMtviweqA2TLLgJA",
     estado: "Disponible",
     precioTotal: 400000,
-    precioNota: "Tarifa directa $100.000/noche (ref. online anterior: $537.542). Mínimo 3 noches.",
+    precioNota: "Tarifa directa 2 pers. $100.000/noche (ref. online anterior: $537.542). Otros tamaños: 3-4 pers. $120.000/día · 5-6 pers. $140.000/día. Mínimo 3 noches.",
     pileta: "A confirmar (tiene pileta, falta saber si es climatizada)",
     incluye: { cocina: true, aire: true, wifi: true, parrilla: true, cochera: true, ropaBlanca: true, desayuno: null },
-    equipamiento: "Hasta 6 pers. (1 dorm. matrimonial + 2 sofá-cama). Cocina 4 hornallas con horno, microondas, heladera, tiro balanceado, Smart TV 50\" + TV 32\", A/A frío/calor, ventiladores, vajilla completa, cochera individual techada con parrilla y mesa de jardín.",
+    equipamiento: "Hasta 6 pers. (1 dorm. matrimonial + 2 sofá-cama). Cocina 4 hornallas con horno, microondas, heladera, calefón, tiro balanceado en ambos ambientes, Smart TV 50\" en living + TV 32\" con cable en la habitación, A/A frío/calor, ventiladores de techo, vajilla completa, ropa blanca, Wi-Fi, cochera individual techada con parrilla y mesa de jardín.",
     mascotas: "Permitidas ($8.000 único por estadía)",
     checkin: "desde 13:00", checkout: "hasta 10:00",
     sena: "~30% por transferencia (CA Banco Provincia)",
-    pagos: "Saldo: transferencia, efectivo, débito sin recargo; crédito Visa/Cabal +20%",
+    pagos: "Saldo: transferencia, efectivo o débito sin recargo (Visa Electron, Cabal 24, Maestro); crédito Visa/Cabal con 20% de recargo",
     telefono: "02914377069", telefonoTxt: "0291 437-7069 (24 hs)",
     pendientes: ["¿La pileta es climatizada? ¿Está habilitada en febrero?", "¿Incluye desayuno?", "Porcentaje exacto de seña"]
   },
@@ -240,7 +243,7 @@ const ALOJAMIENTOS = [
     lat: -38.134889, lng: -61.804694, coordAprox: false,
     estado: "Promo",
     precioTotal: 540000,
-    precioNota: "Estimado si toman la tarifa de 3 noches ($135.000/noche). Promo febrero reservando hasta el 25/12. Ref. online: $574.727.",
+    precioNota: "Estimado si toman la tarifa de 3 noches. Promo febrero (cupo limitado, reservando hasta el 25/12): 3 noches $135.000/noche ($405.000) · 5 noches $120.000/noche ($600.000) · 7 noches $110.000/noche. Ref. online: $574.727.",
     pileta: "Al aire libre (sin climatizar)",
     incluye: { cocina: "kitchenette", aire: true, wifi: true, parrilla: true, cochera: "estac. con media sombra", ropaBlanca: true, desayuno: false },
     equipamiento: "2 ambientes (matrimonial + diván). Baño con ducha y bidet, LCD con cable, kitchenette (microondas, anafe, heladera bajo mesada, vajilla), parque, mesas exteriores, tiro balanceado, ventiladores, A/A. NO incluye toallas de pileta. Libre de humo.",
@@ -250,6 +253,104 @@ const ALOJAMIENTOS = [
     pagos: "A confirmar",
     telefono: "02921401999", telefonoTxt: "02921 40-1999 (9 a 21 hs)",
     pendientes: ["Valor exacto por 4 noches con la promo", "Formas de pago y descuento por transferencia", "Reservar antes del 25/12 para la promo"]
+  }
+  // ---- Solo tarifa online / sin respuesta / descartadas (pines aproximados) ----
+  ,  {
+    id: "las-calandrias", nombre: "Las Calandrias", zona: "Sierra de la Ventana (zona del arroyo)", direccion: "Del Arroyo 266, Sierra de la Ventana",
+    lat: -38.1352, lng: -61.8062, coordAprox: true, grupo: "online",
+    estado: "Pendiente de consulta", precioTotal: 571296,
+    precioNota: "Tarifa de referencia online (sin consultar directo). Incluye cocina completa, parrilla y sala de juegos.",
+    pileta: "Climatizada",
+    incluye: { cocina: true, aire: null, wifi: null, parrilla: true, cochera: null, ropaBlanca: null, desayuno: null },
+    equipamiento: "Cocina completa, parrilla, sala de juegos.",
+    mascotas: "A confirmar", checkin: "A confirmar", checkout: "A confirmar", sena: "A confirmar", pagos: "A confirmar",
+    telefono: "", telefonoTxt: "Sin teléfono cargado",
+    pendientes: ["Tarifa directa por 4 noches (5 al 9/2)", "Disponibilidad", "Seña, formas de pago y horario de check-in"]
+  },
+  {
+    id: "el-jarillal", nombre: "Posada El Jarillal", zona: "Sierra de la Ventana", direccion: "Calfucura 169, Sierra de la Ventana",
+    lat: -38.1395, lng: -61.7965, coordAprox: true, grupo: "online",
+    estado: "Pendiente de consulta", precioTotal: 605957,
+    precioNota: "Tarifa de referencia online: apenas arriba del tope. Consultar precio directo.",
+    pileta: "Al aire libre",
+    incluye: { cocina: null, aire: null, wifi: null, parrilla: null, cochera: null, ropaBlanca: null, desayuno: null },
+    equipamiento: "Sin detalle todavía.",
+    mascotas: "A confirmar", checkin: "A confirmar", checkout: "A confirmar", sena: "A confirmar", pagos: "A confirmar",
+    telefono: "", telefonoTxt: "Sin teléfono cargado",
+    pendientes: ["Precio directo (la ref. online se pasa $5.957)", "Disponibilidad", "Seña, pagos y check-in"]
+  },
+  {
+    id: "rumel", nombre: "Cabañas Rumel", zona: "Sierra de la Ventana", direccion: "Querandíes 493, Sierra de la Ventana",
+    lat: -38.133, lng: -61.799, coordAprox: true, grupo: "contacto",
+    estado: "Sin respuesta", precioTotal: null,
+    precioNota: "Sin tarifa todavía. Atención 9 a 22 hs.",
+    pileta: "Al aire libre",
+    incluye: { cocina: null, aire: null, wifi: null, parrilla: null, cochera: null, ropaBlanca: null, desayuno: null },
+    equipamiento: "Sin detalle todavía.",
+    mascotas: "A confirmar", checkin: "A confirmar", checkout: "A confirmar", sena: "A confirmar", pagos: "A confirmar",
+    telefono: "0291154312091", telefonoTxt: "0291 15-431-2091 (9 a 22 hs)",
+    pendientes: ["Tarifa directa por 4 noches (5 al 9/2) para 2 personas", "¿La pileta está habilitada en febrero? ¿Es climatizada?", "Seña, formas de pago y descuento por transferencia", "Horario de check-in del viernes"]
+  },
+  {
+    id: "catalina", nombre: "La cabaña de Catalina", zona: "Sierra de la Ventana", direccion: "Punta Alta 129, Sierra de la Ventana",
+    lat: -38.136, lng: -61.7895, coordAprox: true, grupo: "contacto",
+    estado: "Sin respuesta", precioTotal: null,
+    precioNota: "Sin tarifa todavía. Atención 24 hs.",
+    pileta: "A confirmar",
+    incluye: { cocina: null, aire: null, wifi: null, parrilla: null, cochera: null, ropaBlanca: null, desayuno: null },
+    equipamiento: "Sin detalle todavía.",
+    mascotas: "A confirmar", checkin: "A confirmar", checkout: "A confirmar", sena: "A confirmar", pagos: "A confirmar",
+    telefono: "02914360273", telefonoTxt: "0291 436-0273 (24 hs)",
+    pendientes: ["Tarifa directa por 4 noches (5 al 9/2) para 2 personas", "¿La pileta está habilitada en febrero? ¿Es climatizada?", "Seña, formas de pago y descuento por transferencia", "Horario de check-in del viernes"]
+  },
+  {
+    id: "altos-de-arcadia", nombre: "Altos de Arcadia", zona: "Villa Arcadia (a confirmar)", direccion: "9 de Julio 25, Sierra de la Ventana",
+    lat: -38.1425, lng: -61.8, coordAprox: true, grupo: "contacto",
+    estado: "Sin respuesta", precioTotal: null,
+    precioNota: "Sin tarifa todavía.",
+    pileta: "A confirmar",
+    incluye: { cocina: null, aire: null, wifi: null, parrilla: null, cochera: null, ropaBlanca: null, desayuno: null },
+    equipamiento: "Sin detalle todavía.",
+    mascotas: "A confirmar", checkin: "A confirmar", checkout: "A confirmar", sena: "A confirmar", pagos: "A confirmar",
+    telefono: "0291155782877", telefonoTxt: "0291 15-578-2877",
+    pendientes: ["Tarifa directa por 4 noches (5 al 9/2) para 2 personas", "¿La pileta está habilitada en febrero? ¿Es climatizada?", "Seña, formas de pago y descuento por transferencia", "Horario de check-in del viernes"]
+  },
+  {
+    id: "las-arcadias", nombre: "Cabañas Las Arcadias", zona: "Villa Arcadia (a confirmar)", direccion: "Ombúes 459, Sierra de la Ventana",
+    lat: -38.144, lng: -61.804, coordAprox: true, grupo: "contacto",
+    estado: "Sin respuesta", precioTotal: null,
+    precioNota: "Sin tarifa todavía.",
+    pileta: "A confirmar",
+    incluye: { cocina: null, aire: null, wifi: null, parrilla: null, cochera: null, ropaBlanca: null, desayuno: null },
+    equipamiento: "Sin detalle todavía.",
+    mascotas: "A confirmar", checkin: "A confirmar", checkout: "A confirmar", sena: "A confirmar", pagos: "A confirmar",
+    telefono: "02914168580", telefonoTxt: "0291 416-8580",
+    pendientes: ["Tarifa directa por 4 noches (5 al 9/2) para 2 personas", "¿La pileta está habilitada en febrero? ¿Es climatizada?", "Seña, formas de pago y descuento por transferencia", "Horario de check-in del viernes"]
+  },
+  {
+    id: "los-robles", nombre: "Los Robles Apart Hotel", zona: "Sierra de la Ventana", direccion: "Los Tilos 126, Sierra de la Ventana",
+    lat: -38.1315, lng: -61.7955, coordAprox: true, grupo: "contacto",
+    estado: "Sin respuesta", precioTotal: 1135354,
+    precioNota: "Referencia online: supera el tope. Consultar si hay promo directa.",
+    pileta: "A confirmar",
+    incluye: { cocina: null, aire: null, wifi: null, parrilla: null, cochera: null, ropaBlanca: null, desayuno: null },
+    equipamiento: "Sin detalle todavía.",
+    mascotas: "A confirmar", checkin: "A confirmar", checkout: "A confirmar", sena: "A confirmar", pagos: "A confirmar",
+    telefono: "5492916466700", telefonoTxt: "+54 9 291 646-6700",
+    whatsapp: "5492916466700",
+    pendientes: ["¿Hay promo directa que entre en el presupuesto?", "Pileta y disponibilidad"]
+  },
+  {
+    id: "lo-de-charly", nombre: "Cabañas Lo de Charly", zona: "Barrio Parque Golf", direccion: "Manzana Los Cerezos 7, Barrio Parque Golf, Sierra de la Ventana",
+    lat: -38.129, lng: -61.784, coordAprox: true, grupo: "descartado",
+    estado: "Sin disponibilidad", precioTotal: null,
+    precioNota: "Descartado: sin disponibilidad del 5 al 9 de febrero.",
+    pileta: "A confirmar",
+    incluye: { cocina: null, aire: null, wifi: null, parrilla: null, cochera: null, ropaBlanca: null, desayuno: null },
+    equipamiento: "Sin detalle todavía.",
+    mascotas: "A confirmar", checkin: "A confirmar", checkout: "A confirmar", sena: "A confirmar", pagos: "A confirmar",
+    telefono: "", telefonoTxt: "Sin teléfono cargado",
+    pendientes: []
   }
   // ,{ id: "nueva-cabana", nombre: "...", ... }   <- pegá acá las próximas
 ];
@@ -400,11 +501,14 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
 }).addTo(map);
 
-function icono(cat, aprox) {
+const COLOR_GRUPO = { online: "#60a5fa", contacto: "#94a3b8", descartado: "#6b7280" };
+function icono(cat, aprox, grupo) {
   const c = CATEGORIAS[cat];
+  const color = (grupo && COLOR_GRUPO[grupo]) || c.color;
+  const op = grupo === "descartado" ? "opacity:.55;" : "";
   return L.divIcon({
     className: "",
-    html: `<div class="pin ${aprox ? "approx" : ""}" style="background:${c.color}"><span>${c.icono}</span></div>`,
+    html: `<div class="pin ${aprox ? "approx" : ""}" style="background:${color};${op}"><span>${c.icono}</span></div>`,
     iconSize: [32, 32], iconAnchor: [16, 32], popupAnchor: [0, -30]
   });
 }
@@ -463,7 +567,7 @@ function popupAlojamiento(a) {
       <dt>Mascotas</dt><dd>${a.mascotas}</dd>
       <dt>Seña</dt><dd>${a.sena}</dd>
       <dt>Pagos</dt><dd>${a.pagos}</dd>
-      <dt>Contacto</dt><dd><a href="tel:${a.telefono}">${a.telefonoTxt || a.telefono}</a></dd>
+      <dt>Contacto</dt><dd>${a.telefono ? `<a href="tel:${a.telefono}">${a.telefonoTxt || a.telefono}</a>` : (a.telefonoTxt || "—")}</dd>
     </dl>
     <div class="feat">
       ${feat("Cocina", i.cocina)}${feat("Aire", i.aire)}${feat("Wi-Fi", i.wifi)}${feat("Parrilla", i.parrilla)}
@@ -475,7 +579,7 @@ function popupAlojamiento(a) {
     </div>
     <div class="btns">
       <a class="btn" href="${btnMaps}" target="_blank" rel="noopener">Ver en Maps</a>
-      <a class="btn ghost" href="tel:${a.telefono}">Llamar</a>
+      ${a.telefono ? `<a class="btn ghost" href="tel:${a.telefono}">Llamar</a>` : ""}
       ${a.whatsapp ? `<a class="btn alt" href="https://wa.me/${a.whatsapp}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
     </div>
   </div>`;
@@ -513,7 +617,7 @@ const registros = []; // {cat, nombre, sub, marker, html}
 Object.keys(CATEGORIAS).forEach(k => capas[k] = L.layerGroup().addTo(map));
 
 ALOJAMIENTOS.forEach(a => {
-  const m = L.marker([a.lat, a.lng], { icon: icono("alojamiento", a.coordAprox), title: a.nombre })
+  const m = L.marker([a.lat, a.lng], { icon: icono("alojamiento", a.coordAprox, a.grupo), title: a.nombre })
     .bindPopup(popupAlojamiento(a), { maxWidth: 320 }).addTo(capas.alojamiento);
   const sub = `${a.zona} · ${a.precioTotal != null ? fmt(a.precioTotal) : "sin precio"}`;
   registros.push({ cat: "alojamiento", nombre: a.nombre, sub, marker: m, extra: estadoBadge(a.estado) + presupuestoBadge(a.precioTotal) });
@@ -529,6 +633,7 @@ LUGARES.forEach(p => {
 const enPresu = ALOJAMIENTOS.filter(a => a.precioTotal != null && a.precioTotal <= VIAJE.topeTotal).length;
 document.getElementById("stats").innerHTML = `
   <div class="stat">🏡 <b>${ALOJAMIENTOS.length}</b> alojamientos cargados</div>
+  <div class="stat">📞 <b>${ALOJAMIENTOS.filter(a => !a.grupo || a.grupo === "directa").length}</b> con respuesta</div>
   <div class="stat">✅ <b>${enPresu}</b> en presupuesto</div>
   <div class="stat">Tope: <b>${fmt(VIAJE.topeTotal)}</b></div>`;
 
@@ -632,6 +737,7 @@ document.getElementById("toggle").onclick = () => document.getElementById("sideb
   function fichaAloj(a, q) {
     const pp = a.precioTotal ? fmt(a.precioTotal / VIAJE.personas) : "—";
     const entra = a.precioTotal ? (a.precioTotal <= VIAJE.topeTotal ? "✅ entra en el presupuesto" : `⛔ se pasa ${fmt(a.precioTotal - VIAJE.topeTotal)}`) : "sin precio";
+    if (has(q, "tarifa", "precio", "cuanto", "sale", "cuesta", "noche", "valor")) return `${a.nombre}: ${a.precioTotal ? fmt(a.precioTotal) + " total 4 noches (" + pp + " p/p), " + entra : "sin precio todavía"}.${a.precioNota ? "\n" + a.precioNota : ""}${(a.opciones || []).map(o => "\n" + o.nombre + ": " + fmt(o.total)).join("")}`;
     if (has(q, "pileta", "climatiz")) return `${a.nombre}: pileta ${a.pileta}.`;
     if (has(q, "check", "llega", "entrada", "horario", "salida")) return `${a.nombre}: check-in ${a.checkin}, check-out ${a.checkout}.`;
     if (has(q, "sena", "pago", "pagar", "transfer", "tarjeta")) return `${a.nombre}: seña ${a.sena}. Pagos: ${a.pagos}.`;
@@ -668,6 +774,10 @@ document.getElementById("toggle").onclick = () => document.getElementById("sideb
       return add(esc(c.length ? "Con pileta climatizada confirmada: " + c.map(a => a.nombre).join(", ") : "Ninguna de las cabañas cargadas tiene pileta climatizada confirmada todavía:\n" + ALOJAMIENTOS.map(a => `• ${a.nombre}: ${a.pileta}`).join("\n")), "bot");
     }
     if (has(q, "pileta")) return add(esc(ALOJAMIENTOS.map(a => `• ${a.nombre}: ${a.pileta}`).join("\n")), "bot");
+    if (has(q, "cuantas", "todas", "lista", "cabanas", "alojamientos", "opciones", "descartad", "respond", "contest")) {
+      const g = { directa: "Respondieron", online: "Solo tarifa online", contacto: "Sin respuesta", descartado: "Descartadas" };
+      return add(esc(Object.entries(g).map(([k, t]) => { const l = ALOJAMIENTOS.filter(a => (a.grupo || "directa") === k); return l.length ? `${t}:\n` + l.map(a => `• ${a.nombre}${a.precioTotal ? " · " + fmt(a.precioTotal) : ""}`).join("\n") : ""; }).filter(Boolean).join("\n\n")), "bot");
+    }
     if (has(q, "disponib", "dispo")) return add(esc(ALOJAMIENTOS.map(a => `• ${a.nombre}: ${a.estado}`).join("\n")), "bot");
     if (has(q, "mascota", "perro")) return add(esc(ALOJAMIENTOS.map(a => `• ${a.nombre}: ${a.mascotas}`).join("\n")), "bot");
     if (has(q, "check", "horario de entrada", "a que hora")) return add(esc(ALOJAMIENTOS.map(a => `• ${a.nombre}: check-in ${a.checkin}, check-out ${a.checkout}`).join("\n")), "bot");
