@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Mapa del viaje · Sierra de la Ventana · Carnaval 2027</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root{
+    --bg:#f6f7f4; --panel:#ffffff; --ink:#1f2a24; --muted:#66736b; --line:#e3e7e2;
+    --green:#1f9d55; --green-bg:#e6f6ec; --red:#d64545; --red-bg:#fdeaea; --amber:#c98a06; --amber-bg:#fff5dc;
+    --radius:14px; --shadow:0 6px 24px rgba(20,40,30,.12);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+  #app{display:flex;height:100%;}
+  #sidebar{width:360px;min-width:320px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:1000}
+  #map{flex:1;height:100%}
+  header{padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+  header h1{font-size:18px;margin:0 0 4px}
+  header p{margin:0;font-size:13px;color:var(--muted)}
+  .stats{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .stat{background:var(--bg);border-radius:10px;padding:6px 10px;font-size:12px}
+  .stat b{font-size:15px}
+  .filters{padding:12px 18px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px}
+  .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-size:13px;cursor:pointer;user-select:none;background:#fff;transition:.15s}
+  .chip .dot{width:12px;height:12px;border-radius:50%}
+  .chip.off{opacity:.45;background:var(--bg)}
+  .chip .n{color:var(--muted);font-size:11px}
+  .search{padding:10px 18px;border-bottom:1px solid var(--line)}
+  .search input{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-size:14px}
+  #list{overflow-y:auto;flex:1;padding:6px 10px 20px}
+  .group-title{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 8px 6px;display:flex;align-items:center;gap:6px}
+  .item{display:flex;gap:10px;align-items:flex-start;padding:9px 8px;border-radius:10px;cursor:pointer}
+  .item:hover{background:var(--bg)}
+  .item .ico{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:14px;color:#fff}
+  .item .t{font-size:14px;font-weight:600;line-height:1.25}
+  .item .s{font-size:12px;color:var(--muted);margin-top:2px}
+  .badge{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;margin:2px 4px 0 0}
+  .b-green{background:var(--green-bg);color:var(--green)}
+  .b-red{background:var(--red-bg);color:var(--red)}
+  .b-amber{background:var(--amber-bg);color:var(--amber)}
+  .b-gray{background:#eef0ee;color:#56625b}
+  .legend{padding:10px 18px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+  .legend .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .legend .approx{margin-top:6px}
+
+  /* Marcadores */
+  .pin{width:32px;height:32px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:grid;place-items:center;box-shadow:0 3px 8px rgba(0,0,0,.3);border:2px solid #fff}
+  .pin span{transform:rotate(45deg);font-size:15px;line-height:1}
+  .pin.approx{border-style:dashed}
+
+  /* Popups */
+  .leaflet-popup-content-wrapper{border-radius:var(--radius);box-shadow:var(--shadow)}
+  .leaflet-popup-content{margin:14px 16px;width:300px !important;font-size:13px;line-height:1.45}
+  .pp h3{margin:0 0 2px;font-size:16px}
+  .pp .zone{color:var(--muted);font-size:12px;margin-bottom:6px}
+  .pp .price{display:flex;gap:10px;margin:10px 0;padding:10px;border-radius:10px;background:var(--bg)}
+  .pp .price div{flex:1}
+  .pp .price small{display:block;color:var(--muted);font-size:11px}
+  .pp .price b{font-size:16px}
+  .pp .budget{font-size:12px;font-weight:600;padding:6px 10px;border-radius:8px;margin-bottom:8px}
+  .pp dl{margin:6px 0;display:grid;grid-template-columns:96px 1fr;gap:4px 8px}
+  .pp dt{color:var(--muted);font-size:12px}
+  .pp dd{margin:0}
+  .pp .feat{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+  .pp .feat span{font-size:11px;padding:2px 7px;border-radius:6px;background:#eef3ef}
+  .pp .feat span.no{background:#f6eded;color:#a04848;text-decoration:line-through}
+  .pp .pend{background:var(--amber-bg);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:12px}
+  .pp .pend ul{margin:4px 0 0;padding-left:16px}
+  .pp .warn{color:var(--amber);font-size:11px;margin-top:6px}
+  .pp .btns{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+  .pp .btn{flex:1;text-align:center;text-decoration:none;font-size:12px;font-weight:600;padding:8px;border-radius:8px;background:#1f2a24;color:#fff !important;white-space:nowrap}
+  .pp .btn.alt{background:#25d366}
+  .pp .btn.ghost{background:#eef0ee;color:#1f2a24 !important}
+  .pp .scroll{max-height:52vh;overflow-y:auto;padding-right:4px}
+
+  /* Botón móvil */
+  #toggle{display:none}
+  @media (max-width: 760px){
+    #app{flex-direction:column}
+    #sidebar{position:fixed;left:0;right:0;bottom:0;width:auto;min-width:0;height:58vh;border-right:none;border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:var(--shadow);transform:translateY(calc(100% - 56px));transition:transform .25s}
+    #sidebar.open{transform:translateY(0)}
+    #toggle{display:flex;align-items:center;justify-content:center;gap:8px;height:56px;flex:none;border:none;background:none;font-size:14px;font-weight:600;color:var(--ink);cursor:pointer}
+    #toggle::before{content:"";width:40px;height:4px;border-radius:4px;background:#cfd6d0;position:absolute;top:8px;left:50%;transform:translateX(-50%)}
+    header{padding-top:4px}
+    .leaflet-popup-content{width:260px !important}
+    .leaflet-bottom{bottom:56px}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <button id="toggle" type="button">🗺️ Lugares y filtros</button>
+    <header>
+      <h1>Sierra de la Ventana · Carnaval 2027</h1>
+      <p>Vie 5 al mar 9 de febrero · 4 noches · 2 adultos · en auto</p>
+      <div class="stats" id="stats"></div>
+    </header>
+    <div class="filters" id="filters"></div>
+    <div class="search"><input id="q" type="search" placeholder="Buscar lugar…"></div>
+    <div id="list"></div>
+    <div class="legend">
+      <b>Leyenda</b>
+      <div class="row" id="legend"></div>
+      <div class="approx">Borde punteado en el pin = coordenada aproximada (verificar en Google Maps).</div>
+    </div>
+  </aside>
+  <div id="map"></div>
+</div>
+
+<script>
+/* =====================================================================
+   CONFIGURACIÓN GENERAL DEL VIAJE
+   ===================================================================== */
+const VIAJE = {
+  noches: 4,
+  personas: 2,
+  topeTotal: 600000,     // Presupuesto máximo de alojamiento (ARS, total 4 noches)
+  topePorPersona: 300000 // = topeTotal / personas
+};
+
+/* =====================================================================
+   CATEGORÍAS (color + ícono de cada capa)
+   ===================================================================== */
+const CATEGORIAS = {
+  alojamiento:  { nombre: "Alojamientos",           color: "#2563eb", icono: "🏡" },
+  trekking:     { nombre: "Trekking",               color: "#16a34a", icono: "🥾" },
+  balneario:    { nombre: "Arroyos y balnearios",   color: "#0891b2", icono: "🏞️" },
+  centro:       { nombre: "Centros comerciales",    color: "#9333ea", icono: "🛍️" },
+  supermercado: { nombre: "Supermercados",          color: "#ea580c", icono: "🛒" }
+};
+
+/* =====================================================================
+   ALOJAMIENTOS  ->  ¡ACÁ SE AGREGAN NUEVAS CABAÑAS!
+   ---------------------------------------------------------------------
+   Copiá un bloque { ... } completo, pegalo al final del array y cambiá
+   los datos. Campos:
+     id            texto único sin espacios
+     nombre        nombre de la cabaña
+     zona          barrio / zona
+     direccion     calle y número (se usa también para buscar en Maps)
+     lat, lng      coordenadas (click derecho en Google Maps > copiar)
+     coordAprox    true si la coordenada no está verificada
+     mapsUrl       (opcional) link de Google Maps que te pasó el dueño
+     estado        "Disponible" | "Promo" | "Pendiente de confirmar" | "Sin disponibilidad"
+     precioTotal   número en ARS por las 4 noches (null si no hay dato)
+     precioNota    (opcional) aclaración sobre el precio
+     opciones      (opcional) otras tarifas: [{ nombre, total }]
+     pileta        "Climatizada" | "Al aire libre" | "A confirmar" (+ detalle)
+     incluye       { cocina, aire, wifi, parrilla, cochera, ropaBlanca, desayuno }
+                   true = sí · false = no · null = a confirmar
+     equipamiento  texto libre con el detalle
+     mascotas      texto
+     checkin, checkout   horarios
+     sena          texto con seña
+     pagos         texto con formas de pago
+     telefono      número para llamar (con código de área)
+     whatsapp      (opcional) número para WhatsApp en formato 549XXXXXXXXXX
+     pendientes    lista de cosas a confirmar con el dueño
+   ===================================================================== */
+const ALOJAMIENTOS = [
+  {
+    id: "don-mario",
+    nombre: "Cabañas Don Mario",
+    zona: "Barrio San Bernardo",
+    direccion: "Av. Tres Picos 680, Sierra de la Ventana",
+    lat: -38.132641, lng: -61.812687, coordAprox: false,
+    mapsUrl: "https://maps.app.goo.gl/zhMtviweqA2TLLgJA",
+    estado: "Disponible",
+    precioTotal: 400000,
+    precioNota: "Tarifa directa $100.000/noche (ref. online anterior: $537.542). Mínimo 3 noches.",
+    pileta: "A confirmar (tiene pileta, falta saber si es climatizada)",
+    incluye: { cocina: true, aire: true, wifi: true, parrilla: true, cochera: true, ropaBlanca: true, desayuno: null },
+    equipamiento: "Hasta 6 pers. (1 dorm. matrimonial + 2 sofá-cama). Cocina 4 hornallas con horno, microondas, heladera, tiro balanceado, Smart TV 50\" + TV 32\", A/A frío/calor, ventiladores, vajilla completa, cochera individual techada con parrilla y mesa de jardín.",
+    mascotas: "Permitidas ($8.000 único por estadía)",
+    checkin: "desde 13:00", checkout: "hasta 10:00",
+    sena: "~30% por transferencia (CA Banco Provincia)",
+    pagos: "Saldo: transferencia, efectivo, débito sin recargo; crédito Visa/Cabal +20%",
+    telefono: "02914377069", telefonoTxt: "0291 437-7069 (24 hs)",
+    pendientes: ["¿La pileta es climatizada? ¿Está habilitada en febrero?", "¿Incluye desayuno?", "Porcentaje exacto de seña"]
+  },
+  {
+    id: "hueney-ruca",
+    nombre: "Cabañas Hueney Ruca",
+    zona: "Villa Arcadia",
+    direccion: "Pasaje 3 241, Villa Arcadia, Sierra de la Ventana",
+    lat: -38.137998, lng: -61.788363, coordAprox: false,
+    estado: "Pendiente de confirmar",
+    precioTotal: 424000,
+    precioNota: "Estándar $106.000/noche.",
+    opciones: [{ nombre: "Con hidromasaje ($115.000/noche)", total: 460000 }],
+    pileta: "Compartida · climatización a confirmar",
+    incluye: { cocina: true, aire: true, wifi: true, parrilla: true, cochera: true, ropaBlanca: true, desayuno: "seco de bienvenida" },
+    equipamiento: "Cocina completa, A/A, TV LED con cable, Wi-Fi, parrilla individual, cochera. Ropa blanca para uso dentro de la cabaña.",
+    mascotas: "A confirmar",
+    checkin: "desde 13:00", checkout: "hasta 10:00",
+    sena: "A confirmar",
+    pagos: "A confirmar",
+    telefono: "02915769286", telefonoTxt: "0291 576-9286", whatsapp: "5492915769286",
+    pendientes: ["Disponibilidad exacta 5 al 9 de febrero", "Porcentaje de seña y formas de pago", "¿La pileta es climatizada?", "¿Aceptan mascotas?"]
+  },
+  {
+    id: "la-felicidad",
+    nombre: "Cabañas La Felicidad (Junior)",
+    zona: "Sierra de la Ventana (zona del arroyo)",
+    direccion: "Del Arroyo 150, Sierra de la Ventana",
+    lat: -38.134889, lng: -61.804694, coordAprox: false,
+    estado: "Promo",
+    precioTotal: 540000,
+    precioNota: "Estimado si toman la tarifa de 3 noches ($135.000/noche). Promo febrero reservando hasta el 25/12. Ref. online: $574.727.",
+    pileta: "Al aire libre (sin climatizar)",
+    incluye: { cocina: "kitchenette", aire: true, wifi: true, parrilla: true, cochera: "estac. con media sombra", ropaBlanca: true, desayuno: false },
+    equipamiento: "2 ambientes (matrimonial + diván). Baño con ducha y bidet, LCD con cable, kitchenette (microondas, anafe, heladera bajo mesada, vajilla), parque, mesas exteriores, tiro balanceado, ventiladores, A/A. NO incluye toallas de pileta. Libre de humo.",
+    mascotas: "Sujeto a disponibilidad (consultar)",
+    checkin: "desde 14:00", checkout: "hasta 10:00",
+    sena: "50%, saldo al ingresar",
+    pagos: "A confirmar",
+    telefono: "02921401999", telefonoTxt: "02921 40-1999 (9 a 21 hs)",
+    pendientes: ["Valor exacto por 4 noches con la promo", "Formas de pago y descuento por transferencia", "Reservar antes del 25/12 para la promo"]
+  }
+  // ,{ id: "nueva-cabana", nombre: "...", ... }   <- pegá acá las próximas
+];
+
+/* =====================================================================
+   PUNTOS DE INTERÉS (trekking, balnearios, centros, supermercados)
+   Todas las coordenadas son aproximadas salvo que diga lo contrario.
+   ===================================================================== */
+const LUGARES = [
+  // ---------- TREKKING ----------
+  {
+    cat: "trekking", nombre: "Parque Provincial Ernesto Tornquist", zona: "Ubicación general del parque · RP 76",
+    lat: -38.0500, lng: -62.0333, coordAprox: false,
+    dificultad: "Según sector", duracion: "De 2 h a jornada completa",
+    reserva: "Entrada paga. Tiene 2 sectores de ingreso sobre la RP 76, separados por 5 km.",
+    desc: "<b>Base Cerro Ventana:</b> dificultad alta, ~6 h.<br><b>Base Cerro Bahía Blanca:</b> autoguiado, esfuerzo medio, ~2 h, ingreso límite 15 hs.",
+  },
+  {
+    cat: "trekking", nombre: "Cerro de la Ventana (Base Cerro Ventana)", zona: "Parque Prov. Ernesto Tornquist · RP 76",
+    lat: -38.0560, lng: -61.9745, coordAprox: true,
+    dificultad: "Alta", duracion: "~6 h ida y vuelta",
+    reserva: "Entrada paga al parque. Registro obligatorio en la base; se ingresa solo por la mañana (horario límite aprox. 12 h) y cierra con calor extremo, lluvia o viento.",
+    desc: "El clásico: subida hasta el 'hueco' de la Ventana con vista a toda la sierra. Llevar 2 L de agua por persona, protector y calzado de trekking.",
+  },
+  {
+    cat: "trekking", nombre: "Cerro Bahía Blanca", zona: "Parque Tornquist · Sector Centro de Visitantes",
+    lat: -38.0640, lng: -61.9630, coordAprox: true,
+    dificultad: "Media", duracion: "~2 h ida y vuelta",
+    reserva: "Entrada paga al parque. Autoguiado, ingreso límite 15 hs.",
+    desc: "Sendero corto con buena pendiente al final; muy lindas vistas y chances de ver guanacos y caballos cimarrones.",
+  },
+  {
+    cat: "trekking", nombre: "Garganta del Diablo", zona: "Parque Tornquist",
+    lat: -38.0675, lng: -61.9700, coordAprox: true,
+    dificultad: "Media", duracion: "≈ 6 h (excursión completa)",
+    reserva: "Solo con guía habilitado; requiere reserva previa + entrada al parque.",
+    desc: "Cañadón con piletones naturales y pequeñas cascadas. Ideal en días de calor, hay que cruzar piedras.",
+  },
+  {
+    cat: "trekking", nombre: "Cerro del Amigo", zona: "Villa Ventana",
+    lat: -38.0870, lng: -61.9260, coordAprox: true,
+    dificultad: "Baja-media", duracion: "1,5 a 2 h ida y vuelta",
+    reserva: "Libre y gratuito.",
+    desc: "Sendero corto desde el pueblo con mirador sobre Villa Ventana y el cordón serrano.",
+  },
+  {
+    cat: "trekking", nombre: "Cerro del Amor (mirador)", zona: "Sierra de la Ventana",
+    lat: -38.1490, lng: -61.8120, coordAprox: true,
+    dificultad: "Baja", duracion: "Mirador en auto / caminata corta",
+    reserva: "Libre y gratuito.",
+    desc: "Mirador sobre la ruta a Villa Ventana con vista del pueblo y del Sauce Grande; lindo al atardecer.",
+  },
+
+  {
+    cat: "trekking", nombre: "Reserva Natural Sierras Grandes", zona: "Reserva privada · a ~9 km de Sierra de la Ventana",
+    lat: -38.170978, lng: -61.901356, coordAprox: true, buscar: "Reserva Natural Sierras Grandes",
+    dificultad: "Media (Paredes Rosas, Cascada Escondida) a alta (Cascada Grande)", duracion: "2 a 8 h según el sendero",
+    reserva: "Solo con guía autorizado y reserva previa; la entrada a la reserva va incluida en la excursión (consultar tarifa vigente). Ej. de guías: Gustavo Sandobal 0291 416-3786 · Javier Geirou 0291 516-2653.",
+    desc: "Reserva privada de ~2.700 ha con cañadones, arroyos y piletones. Para verano conviene: <b>Paredes Rosas</b> (~4 h, esfuerzo medio, pozones helados sobre el arroyo San Bernardo), <b>Cascada Escondida</b> (~3 h, media) o <b>Piletón Grande</b> (~2 h). <b>Cascada Grande</b> (~8 h, alta) solo con buen estado físico. Llevar calzado de trekking, agua, protector, gorra y viandas.",
+  },
+
+  // ---------- BALNEARIOS / ARROYOS ----------
+  {
+    cat: "balneario", nombre: "Balneario El Dique", zona: "Arroyo Sauce Grande · centro",
+    lat: -38.1415, lng: -61.7910, coordAprox: true, buscar: "Balneario El Dique Sierra de la Ventana",
+    tipo: "Balneario municipal sobre el Sauce Grande con el viejo dique, piletones, sector de piedras y mucha sombra de sauces.",
+    llevar: "Reposeras, sombrilla opcional, ojotas o calzado de agua (piedras), conservadora con agua y algo vegetariano para picar, bolsa para residuos.",
+  },
+  {
+    cat: "balneario", nombre: "Balneario Los Angelitos", zona: "Arroyo Sauce Grande · Villa Arcadia",
+    lat: -38.1462, lng: -61.7975, coordAprox: true, buscar: "Balneario Los Angelitos Sierra de la Ventana",
+    tipo: "Costa de arroyo con playitas de arena/piedra, zona verde y árboles; más tranquilo que El Dique.",
+    llevar: "Mate, reposeras, toallas de pileta, repelente, calzado de agua.",
+  },
+  {
+    cat: "balneario", nombre: "Puente Colgante y costa del Sauce Grande", zona: "Entre el centro y Villa Arcadia",
+    lat: -38.1405, lng: -61.7960, coordAprox: true,
+    tipo: "Paseo costero con sectores para meterse al agua, sauces y césped. Lindo para caminar al atardecer.",
+    llevar: "Calzado cómodo, repelente, algo de abrigo para la tardecita.",
+  },
+  {
+    cat: "balneario", nombre: "Pozones del Arroyo San Bernardo", zona: "Barrio San Bernardo",
+    lat: -38.1285, lng: -61.7950, coordAprox: true,
+    tipo: "Pozones y sectores de piedra sobre el arroyo San Bernardo, cerca de Don Mario. El caudal varía mucho según las lluvias.",
+    llevar: "Calzado de agua, protector, agua. Consultar en la cabaña o en Turismo cuáles sectores están accesibles.",
+  },
+  {
+    cat: "balneario", nombre: "Arroyo Belisario (Villa Ventana)", zona: "Villa Ventana",
+    lat: -38.0815, lng: -61.9285, coordAprox: true,
+    tipo: "Arroyo serrano con piletones chicos entre piedras y mucha arboleda.",
+    llevar: "Calzado de agua, conservadora, ropa seca. Combinar con almuerzo en Villa Ventana.",
+  },
+
+  // ---------- CENTROS COMERCIALES ----------
+  {
+    cat: "centro", nombre: "Centro de Sierra de la Ventana", zona: "Av. San Martín y Av. Del Golf",
+    lat: -38.1372, lng: -61.7935, coordAprox: true,
+    desc: "Zona principal de comercios, restaurantes, heladerías, cajeros y oficina de turismo (frente a la estación de tren).",
+  },
+  {
+    cat: "centro", nombre: "Centro de Villa Ventana", zona: "A ~17 km de Sierra de la Ventana",
+    lat: -38.0790, lng: -61.9310, coordAprox: true,
+    desc: "Pueblo boscoso con casas de té, cervecerías artesanales y artesanos. Ideal para tarde de lluvia o merienda.",
+  },
+  {
+    cat: "centro", nombre: "Saldungaray", zona: "A ~10 km (RP 76 / RN 72)",
+    lat: -38.2030, lng: -61.7680, coordAprox: true,
+    desc: "Pueblo histórico: Fortín Pavón, cementerio de Salamone y la plaza. Buen plan B si llueve.",
+  },
+
+  // ---------- SUPERMERCADOS ----------
+  // Locales reales confirmados. El pin es aproximado; el botón de Maps busca por dirección exacta.
+  {
+    cat: "supermercado", nombre: "Supermercado Melin", zona: "Av. San Martín 189 (frente a la rotonda central)",
+    lat: -38.1370, lng: -61.7940, coordAprox: true, telefono: "02914915105", telefonoTxt: "0291 491-5105",
+    desc: "Supermercado del centro, buen lugar para la compra grande del viernes.",
+    direccion: "Av. San Martín 189, Sierra de la Ventana"
+  },
+  {
+    cat: "supermercado", nombre: "Supermercado La Nueva Estrella", zona: "Av. San Martín 435/437",
+    lat: -38.1385, lng: -61.7915, coordAprox: true,
+    desc: "Supermercado sobre la avenida principal.",
+    direccion: "Av. San Martín 435, Sierra de la Ventana"
+  },
+  {
+    cat: "supermercado", nombre: "Autoservicio Don Bernardo", zona: "Av. Sarmiento 223",
+    lat: -38.1345, lng: -61.7920, coordAprox: true,
+    desc: "Autoservicio de barrio.",
+    direccion: "Av. Sarmiento 223, Sierra de la Ventana"
+  },
+  {
+    cat: "supermercado", nombre: "La Entrada (almacén)", zona: "Av. Libertador Gral. San Martín 786",
+    lat: -38.1405, lng: -61.7880, coordAprox: true,
+    desc: "Almacén sobre la avenida, práctico para reponer cosas sueltas.",
+    direccion: "Av. Libertador General San Martín 786, Sierra de la Ventana"
+  }
+];
+
+/* =====================================================================
+   LÓGICA DEL MAPA (no hace falta tocar nada de acá para abajo)
+   ===================================================================== */
+const fmt = n => "$" + Math.round(n).toLocaleString("es-AR");
+const gmaps = (lat, lng) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+const gsearch = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+
+const map = L.map("map", { zoomControl: true }).setView([-38.115, -61.86], 12);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+}).addTo(map);
+
+function icono(cat, aprox) {
+  const c = CATEGORIAS[cat];
+  return L.divIcon({
+    className: "",
+    html: `<div class="pin ${aprox ? "approx" : ""}" style="background:${c.color}"><span>${c.icono}</span></div>`,
+    iconSize: [32, 32], iconAnchor: [16, 32], popupAnchor: [0, -30]
+  });
+}
+
+function estadoBadge(e) {
+  const k = (e || "").toLowerCase();
+  if (k.startsWith("disponible")) return `<span class="badge b-green">${e}</span>`;
+  if (k.startsWith("promo")) return `<span class="badge b-amber">${e}</span>`;
+  if (k.startsWith("sin")) return `<span class="badge b-red">${e}</span>`;
+  return `<span class="badge b-gray">${e}</span>`;
+}
+function presupuestoBadge(total) {
+  if (total == null) return `<span class="badge b-gray">Sin precio</span>`;
+  const dif = total - VIAJE.topeTotal;
+  return dif <= 0
+    ? `<span class="badge b-green">Entra en presupuesto</span>`
+    : `<span class="badge b-red">Se pasa ${fmt(dif)}</span>`;
+}
+
+function feat(label, v) {
+  if (v === true) return `<span>✓ ${label}</span>`;
+  if (v === false) return `<span class="no">${label}</span>`;
+  if (v == null) return `<span style="background:var(--amber-bg)">? ${label}</span>`;
+  return `<span>✓ ${label}: ${v}</span>`;
+}
+
+function popupAlojamiento(a) {
+  const pp = a.precioTotal != null ? a.precioTotal / VIAJE.personas : null;
+  const dif = a.precioTotal != null ? a.precioTotal - VIAJE.topeTotal : null;
+  const budget = a.precioTotal == null ? "" :
+    dif <= 0
+      ? `<div class="budget b-green">✅ Entra en el presupuesto (sobran ${fmt(-dif)} del tope de ${fmt(VIAJE.topeTotal)})</div>`
+      : `<div class="budget b-red">⛔ Supera el tope por ${fmt(dif)} (${fmt(dif / VIAJE.personas)} p/p)</div>`;
+  const opciones = (a.opciones || []).map(o => {
+    const ok = o.total <= VIAJE.topeTotal;
+    return `<div style="font-size:12px">↳ ${o.nombre}: <b>${fmt(o.total)}</b> (${fmt(o.total / VIAJE.personas)} p/p) <span class="badge ${ok ? "b-green" : "b-red"}">${ok ? "Entra" : "Se pasa"}</span></div>`;
+  }).join("");
+  const i = a.incluye || {};
+  const btnMaps = a.mapsUrl ? a.mapsUrl : gsearch(a.direccion);
+  return `<div class="pp">
+    <h3>${a.nombre}</h3>
+    <div class="zone">📍 ${a.zona} · ${a.direccion}</div>
+    ${estadoBadge(a.estado)}
+    <div class="scroll">
+    <div class="price">
+      <div><small>Total 4 noches</small><b>${a.precioTotal != null ? fmt(a.precioTotal) : "—"}</b></div>
+      <div><small>Por persona</small><b>${pp != null ? fmt(pp) : "—"}</b></div>
+    </div>
+    ${budget}
+    ${opciones}
+    ${a.precioNota ? `<div style="font-size:12px;color:var(--muted);margin:4px 0 8px">${a.precioNota}</div>` : ""}
+    <dl>
+      <dt>Pileta</dt><dd>${a.pileta}</dd>
+      <dt>Check-in</dt><dd>${a.checkin}</dd>
+      <dt>Check-out</dt><dd>${a.checkout}</dd>
+      <dt>Mascotas</dt><dd>${a.mascotas}</dd>
+      <dt>Seña</dt><dd>${a.sena}</dd>
+      <dt>Pagos</dt><dd>${a.pagos}</dd>
+      <dt>Contacto</dt><dd><a href="tel:${a.telefono}">${a.telefonoTxt || a.telefono}</a></dd>
+    </dl>
+    <div class="feat">
+      ${feat("Cocina", i.cocina)}${feat("Aire", i.aire)}${feat("Wi-Fi", i.wifi)}${feat("Parrilla", i.parrilla)}
+      ${feat("Cochera", i.cochera)}${feat("Ropa blanca", i.ropaBlanca)}${feat("Desayuno", i.desayuno)}
+    </div>
+    <div style="font-size:12px;color:var(--muted)">${a.equipamiento}</div>
+    ${a.pendientes && a.pendientes.length ? `<div class="pend"><b>Falta confirmar:</b><ul>${a.pendientes.map(p => `<li>${p}</li>`).join("")}</ul></div>` : ""}
+    ${a.coordAprox ? `<div class="warn">⚠️ Ubicación del pin aproximada. Usá "Ver en Maps" para la dirección exacta.</div>` : ""}
+    </div>
+    <div class="btns">
+      <a class="btn" href="${btnMaps}" target="_blank" rel="noopener">Ver en Maps</a>
+      <a class="btn ghost" href="tel:${a.telefono}">Llamar</a>
+      ${a.whatsapp ? `<a class="btn alt" href="https://wa.me/${a.whatsapp}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
+    </div>
+  </div>`;
+}
+
+function popupLugar(p) {
+  let body = "";
+  if (p.cat === "trekking") {
+    body = `<dl>
+      <dt>Dificultad</dt><dd>${p.dificultad}</dd>
+      <dt>Duración</dt><dd>${p.duracion}</dd>
+      <dt>Reserva / entrada</dt><dd>${p.reserva}</dd>
+    </dl><div>${p.desc}</div>`;
+  } else if (p.cat === "balneario") {
+    body = `<dl><dt>Tipo de lugar</dt><dd>${p.tipo}</dd><dt>Qué llevar</dt><dd>${p.llevar}</dd></dl>`;
+  } else {
+    body = `<div>${p.desc}</div>`;
+  }
+  return `<div class="pp">
+    <h3>${CATEGORIAS[p.cat].icono} ${p.nombre}</h3>
+    <div class="zone">📍 ${p.zona}</div>
+    ${body}
+    ${p.telefono ? `<div style="margin-top:6px">📞 <a href="tel:${p.telefono}">${p.telefonoTxt}</a></div>` : ""}
+    ${p.coordAprox ? `<div class="warn">⚠️ ${p.direccion ? "Pin aproximado; el botón abre la dirección exacta." : "Ubicación aproximada - verificar en Google Maps."}</div>` : ""}
+    <div class="btns">
+      <a class="btn" href="${p.direccion ? gsearch(p.direccion) : p.buscar ? gsearch(p.buscar) : gmaps(p.lat, p.lng)}" target="_blank" rel="noopener">Abrir en Google Maps</a>
+      ${p.telefono ? `<a class="btn ghost" href="tel:${p.telefono}">Llamar</a>` : ""}
+    </div>
+  </div>`;
+}
+
+/* --- Construcción de capas --- */
+const capas = {};
+const registros = []; // {cat, nombre, sub, marker, html}
+Object.keys(CATEGORIAS).forEach(k => capas[k] = L.layerGroup().addTo(map));
+
+ALOJAMIENTOS.forEach(a => {
+  const m = L.marker([a.lat, a.lng], { icon: icono("alojamiento", a.coordAprox), title: a.nombre })
+    .bindPopup(popupAlojamiento(a), { maxWidth: 320 }).addTo(capas.alojamiento);
+  const sub = `${a.zona} · ${a.precioTotal != null ? fmt(a.precioTotal) : "sin precio"}`;
+  registros.push({ cat: "alojamiento", nombre: a.nombre, sub, marker: m, extra: estadoBadge(a.estado) + presupuestoBadge(a.precioTotal) });
+});
+LUGARES.forEach(p => {
+  const m = L.marker([p.lat, p.lng], { icon: icono(p.cat, p.coordAprox), title: p.nombre })
+    .bindPopup(popupLugar(p), { maxWidth: 320 }).addTo(capas[p.cat]);
+  const sub = p.cat === "trekking" ? `${p.zona} · ${p.dificultad}` : p.zona;
+  registros.push({ cat: p.cat, nombre: p.nombre, sub, marker: m, extra: "" });
+});
+
+/* --- Estadísticas --- */
+const enPresu = ALOJAMIENTOS.filter(a => a.precioTotal != null && a.precioTotal <= VIAJE.topeTotal).length;
+document.getElementById("stats").innerHTML = `
+  <div class="stat">🏡 <b>${ALOJAMIENTOS.length}</b> alojamientos cargados</div>
+  <div class="stat">✅ <b>${enPresu}</b> en presupuesto</div>
+  <div class="stat">Tope: <b>${fmt(VIAJE.topeTotal)}</b></div>`;
+
+/* --- Filtros, leyenda y lista --- */
+const activos = new Set(Object.keys(CATEGORIAS));
+const filtros = document.getElementById("filters");
+const legend = document.getElementById("legend");
+Object.entries(CATEGORIAS).forEach(([k, c]) => {
+  const n = registros.filter(r => r.cat === k).length;
+  const chip = document.createElement("div");
+  chip.className = "chip";
+  chip.innerHTML = `<span class="dot" style="background:${c.color}"></span>${c.icono} ${c.nombre} <span class="n">${n}</span>`;
+  chip.onclick = () => {
+    if (activos.has(k)) { activos.delete(k); map.removeLayer(capas[k]); chip.classList.add("off"); }
+    else { activos.add(k); map.addLayer(capas[k]); chip.classList.remove("off"); }
+    renderLista();
+  };
+  filtros.appendChild(chip);
+  legend.insertAdjacentHTML("beforeend", `<span><i style="background:${c.color}"></i>${c.nombre}</span>`);
+});
+
+const lista = document.getElementById("list");
+const q = document.getElementById("q");
+q.addEventListener("input", renderLista);
+
+function renderLista() {
+  const term = q.value.trim().toLowerCase();
+  lista.innerHTML = "";
+  Object.entries(CATEGORIAS).forEach(([k, c]) => {
+    if (!activos.has(k)) return;
+    const items = registros.filter(r => r.cat === k && (!term || (r.nombre + " " + r.sub).toLowerCase().includes(term)));
+    if (!items.length) return;
+    lista.insertAdjacentHTML("beforeend", `<div class="group-title"><span class="dot" style="width:8px;height:8px;border-radius:50%;background:${c.color}"></span>${c.nombre}</div>`);
+    items.forEach(r => {
+      const el = document.createElement("div");
+      el.className = "item";
+      el.innerHTML = `<div class="ico" style="background:${c.color}">${c.icono}</div>
+        <div><div class="t">${r.nombre}</div><div class="s">${r.sub}</div>${r.extra ? `<div>${r.extra}</div>` : ""}</div>`;
+      el.onclick = () => {
+        map.flyTo(r.marker.getLatLng(), 15, { duration: .6 });
+        setTimeout(() => r.marker.openPopup(), 650);
+        document.getElementById("sidebar").classList.remove("open");
+      };
+      lista.appendChild(el);
+    });
+  });
+}
+renderLista();
+
+/* --- Ajustar vista a todos los puntos --- */
+map.fitBounds(L.latLngBounds(registros.map(r => r.marker.getLatLng())).pad(0.08));
+
+/* --- Panel móvil --- */
+document.getElementById("toggle").onclick = () => document.getElementById("sidebar").classList.toggle("open");
+</script>
+</body>
+</html>
