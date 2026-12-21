@@ -90,6 +90,26 @@
     .leaflet-popup-content{width:260px !important}
     .leaflet-bottom{bottom:56px}
   }
+  /* Chat asistente */
+  #chatBtn{position:fixed;right:18px;bottom:24px;z-index:1200;border:none;border-radius:999px;background:#1f2a24;color:#fff;font-size:15px;font-weight:600;padding:13px 18px;box-shadow:var(--shadow);cursor:pointer}
+  #chat{position:fixed;right:18px;bottom:84px;z-index:1200;width:370px;max-width:calc(100vw - 24px);height:min(560px,calc(100vh - 120px));background:#fff;border-radius:18px;box-shadow:var(--shadow);display:none;flex-direction:column;overflow:hidden;border:1px solid var(--line)}
+  #chat.open{display:flex}
+  #chat .head{padding:12px 14px;background:#1f2a24;color:#fff;display:flex;align-items:center;justify-content:space-between}
+  #chat .head b{font-size:15px}#chat .head small{display:block;opacity:.75;font-size:11px}
+  #chat .head button{background:none;border:none;color:#fff;font-size:22px;cursor:pointer;width:36px;height:36px}
+  #msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+  .msg{max-width:88%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.45;white-space:pre-line}
+  .msg.bot{background:#fff;border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:4px}
+  .msg.me{background:#2563eb;color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+  .msg .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;white-space:normal}
+  .msg .acts a,.msg .acts button{font-size:12px;font-weight:600;padding:6px 10px;border-radius:8px;border:none;cursor:pointer;text-decoration:none;background:#eef0ee;color:#1f2a24;font-family:inherit}
+  .msg .acts .claude{background:#d97757;color:#fff}
+  #sugs{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;border-top:1px solid var(--line)}
+  #sugs button{flex:none;font-size:12px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 10px;cursor:pointer;font-family:inherit}
+  #chatForm{display:flex;gap:6px;padding:10px 12px;border-top:1px solid var(--line)}
+  #chatIn{flex:1;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-family:inherit}
+  #chatForm button{border:none;background:#1f2a24;color:#fff;border-radius:10px;padding:0 14px;font-weight:600;cursor:pointer}
+  @media (max-width:760px){#chatBtn{bottom:72px;right:12px}#chat{right:12px;left:12px;width:auto;bottom:128px;height:calc(100vh - 200px)}}
 </style>
 </head>
 <body>
@@ -112,6 +132,14 @@
   </aside>
   <div id="map"></div>
 </div>
+<button id="chatBtn" type="button">💬 Preguntame</button>
+<section id="chat" aria-label="Asistente del viaje">
+  <div class="head"><div><b>Asistente del viaje</b><small>Responde con los datos del mapa · lo demás lo busca Claude en la web</small></div><button id="chatX" type="button" aria-label="Cerrar">×</button></div>
+  <div id="msgs"></div>
+  <div id="sugs"></div>
+  <form id="chatForm"><input id="chatIn" autocomplete="off" placeholder="Ej: ¿qué cabaña tiene pileta climatizada?"><button type="submit">Enviar</button></form>
+</section>
+
 
 <script>
 /* =====================================================================
@@ -555,6 +583,120 @@ map.fitBounds(L.latLngBounds(registros.map(r => r.marker.getLatLng())).pad(0.08)
 
 /* --- Panel móvil --- */
 document.getElementById("toggle").onclick = () => document.getElementById("sidebar").classList.toggle("open");
+
+/* =====================================================================
+   ASISTENTE (chat). Responde con los datos de ALOJAMIENTOS y LUGARES.
+   Si no sabe, ofrece preguntarle a Claude (que busca en la web) o a Google.
+   ===================================================================== */
+{
+  const $ = id => document.getElementById(id);
+  const norm = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ");
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const strip = h => String(h).replace(/<[^>]+>/g, "");
+  const has = (q, ...w) => w.some(x => q.includes(x));
+  const markerDe = nombre => registros.find(r => r.nombre === nombre)?.marker;
+  const STOP = new Set("de la el los las del y en a con cabanas cabana supermercado balneario cerro reserva natural parque provincial autoservicio centro".split(" "));
+
+  // Contexto que se le pasa a Claude cuando la pregunta no se puede responder acá
+  function contexto() {
+    const cab = ALOJAMIENTOS.map(a => `${a.nombre} (${a.zona}): ${a.precioTotal ? fmt(a.precioTotal) + " total 4 noches" : "sin precio"}, pileta ${a.pileta}, estado ${a.estado}`).join("; ");
+    return `Estoy planeando un viaje a Sierra de la Ventana (Buenos Aires, Argentina) del viernes 5 al martes 9 de febrero de 2027, 2 adultos, en auto desde Zona Norte. Somos vegetarianos-friendly (incluí opciones vegetarianas si hablás de comida). Presupuesto de alojamiento: ${fmt(VIAJE.topeTotal)} total. Cabañas que estamos viendo: ${cab}. Respondé en español rioplatense y buscá en la web si hace falta información actualizada.`;
+  }
+  const claudeUrl = q => "https://claude.ai/new?q=" + encodeURIComponent(contexto() + "\n\nMi pregunta: " + q);
+  const googleUrl = q => "https://www.google.com/search?q=" + encodeURIComponent(q + " Sierra de la Ventana");
+
+  function add(html, who, acts) {
+    const d = document.createElement("div");
+    d.className = "msg " + who;
+    d.innerHTML = html;
+    if (acts && acts.length) {
+      const a = document.createElement("div"); a.className = "acts";
+      acts.forEach(x => {
+        if (x.href) a.insertAdjacentHTML("beforeend", `<a ${x.cls ? `class="${x.cls}"` : ""} href="${x.href}" target="_blank" rel="noopener">${x.label}</a>`);
+        else { const b = document.createElement("button"); b.type = "button"; b.textContent = x.label; b.onclick = x.fn; a.appendChild(b); }
+      });
+      d.appendChild(a);
+    }
+    $("msgs").appendChild(d);
+    $("msgs").scrollTop = $("msgs").scrollHeight;
+  }
+  const verEnMapa = nombre => ({ label: "📍 Ver en el mapa", fn: () => { const m = markerDe(nombre); if (m) { map.flyTo(m.getLatLng(), 15, { duration: .6 }); setTimeout(() => m.openPopup(), 650); } } });
+  const extras = q => [{ label: "Preguntarle a Claude (busca en la web)", href: claudeUrl(q), cls: "claude" }, { label: "Buscar en Google", href: googleUrl(q) }];
+
+  // Busca pines nombrados en la pregunta
+  function pinesEn(q) {
+    const todos = [...ALOJAMIENTOS.map(a => ({ ...a, cat: "alojamiento" })), ...LUGARES];
+    return todos.filter(p => norm(p.nombre).split(" ").filter(w => w.length > 3 && !STOP.has(w)).some(w => q.includes(w)));
+  }
+
+  function fichaAloj(a, q) {
+    const pp = a.precioTotal ? fmt(a.precioTotal / VIAJE.personas) : "—";
+    const entra = a.precioTotal ? (a.precioTotal <= VIAJE.topeTotal ? "✅ entra en el presupuesto" : `⛔ se pasa ${fmt(a.precioTotal - VIAJE.topeTotal)}`) : "sin precio";
+    if (has(q, "pileta", "climatiz")) return `${a.nombre}: pileta ${a.pileta}.`;
+    if (has(q, "check", "llega", "entrada", "horario", "salida")) return `${a.nombre}: check-in ${a.checkin}, check-out ${a.checkout}.`;
+    if (has(q, "sena", "pago", "pagar", "transfer", "tarjeta")) return `${a.nombre}: seña ${a.sena}. Pagos: ${a.pagos}.`;
+    if (has(q, "telefono", "contacto", "whatsapp", "llamar", "numero")) return `${a.nombre}: ${a.telefonoTxt || a.telefono}.`;
+    if (has(q, "mascota", "perro", "gato")) return `${a.nombre}: mascotas ${a.mascotas}.`;
+    if (has(q, "desayuno")) { const d = a.incluye?.desayuno; return `${a.nombre}: desayuno ${d === true ? "incluido" : d === false ? "no incluido" : d == null ? "a confirmar" : d}.`; }
+    if (has(q, "falta", "pendiente", "confirmar", "preguntar")) return `${a.nombre}, falta confirmar:\n• ${(a.pendientes || []).join("\n• ")}`;
+    return `${a.nombre} (${a.zona})\nEstado: ${a.estado}\nTotal 4 noches: ${a.precioTotal ? fmt(a.precioTotal) : "—"} (${pp} p/p), ${entra}\nPileta: ${a.pileta}\nCheck-in ${a.checkin} · seña ${a.sena}\nContacto: ${a.telefonoTxt || a.telefono}`;
+  }
+  function fichaLugar(p) {
+    if (p.cat === "trekking") return `${p.nombre} (${p.zona})\nDificultad: ${p.dificultad}\nDuración: ${p.duracion}\nEntrada: ${p.reserva}\n${strip(p.desc)}`;
+    if (p.cat === "balneario") return `${p.nombre} (${p.zona})\n${p.tipo}\nQué llevar: ${p.llevar}`;
+    return `${p.nombre} (${p.zona})\n${p.desc}${p.telefonoTxt ? "\nTel: " + p.telefonoTxt : ""}`;
+  }
+
+  function responder(texto) {
+    const q = norm(texto);
+    const pins = pinesEn(q);
+    // 1) Pregunta sobre un pin concreto
+    if (pins.length) {
+      pins.slice(0, 3).forEach(p => add(esc(p.cat === "alojamiento" ? fichaAloj(p, q) : fichaLugar(p)), "bot", [verEnMapa(p.nombre)]));
+      return;
+    }
+    // 2) Preguntas generales sobre los datos del mapa
+    if (has(q, "barat", "econom", "menor precio")) {
+      const c = ALOJAMIENTOS.filter(a => a.precioTotal).sort((a, b) => a.precioTotal - b.precioTotal)[0];
+      return add(esc(`La más barata cargada es ${c.nombre}: ${fmt(c.precioTotal)} total (${fmt(c.precioTotal / 2)} p/p).`), "bot", [verEnMapa(c.nombre)]);
+    }
+    if (has(q, "presupuesto", "entra", "tope")) {
+      return add(esc(ALOJAMIENTOS.map(a => `• ${a.nombre}: ${a.precioTotal ? fmt(a.precioTotal) + (a.precioTotal <= VIAJE.topeTotal ? " ✅" : " ⛔") : "sin precio"}`).join("\n") + `\nTope: ${fmt(VIAJE.topeTotal)} total.`), "bot");
+    }
+    if (has(q, "climatiz")) {
+      const c = ALOJAMIENTOS.filter(a => norm(a.pileta).startsWith("climatiz"));
+      return add(esc(c.length ? "Con pileta climatizada confirmada: " + c.map(a => a.nombre).join(", ") : "Ninguna de las cabañas cargadas tiene pileta climatizada confirmada todavía:\n" + ALOJAMIENTOS.map(a => `• ${a.nombre}: ${a.pileta}`).join("\n")), "bot");
+    }
+    if (has(q, "pileta")) return add(esc(ALOJAMIENTOS.map(a => `• ${a.nombre}: ${a.pileta}`).join("\n")), "bot");
+    if (has(q, "disponib", "dispo")) return add(esc(ALOJAMIENTOS.map(a => `• ${a.nombre}: ${a.estado}`).join("\n")), "bot");
+    if (has(q, "mascota", "perro")) return add(esc(ALOJAMIENTOS.map(a => `• ${a.nombre}: ${a.mascotas}`).join("\n")), "bot");
+    if (has(q, "check", "horario de entrada", "a que hora")) return add(esc(ALOJAMIENTOS.map(a => `• ${a.nombre}: check-in ${a.checkin}, check-out ${a.checkout}`).join("\n")), "bot");
+    if (has(q, "super", "compra", "almacen", "mercado")) return add(esc("Supermercados en el mapa:\n" + LUGARES.filter(p => p.cat === "supermercado").map(p => `• ${p.nombre}, ${p.zona}${p.telefonoTxt ? " (" + p.telefonoTxt + ")" : ""}`).join("\n")), "bot");
+    if (has(q, "trek", "sender", "caminat", "cerro", "subir")) {
+      const facil = has(q, "facil", "corto", "tranqui");
+      const t = LUGARES.filter(p => p.cat === "trekking" && (!facil || /baja|media/i.test(p.dificultad)));
+      return add(esc((facil ? "Opciones más tranquilas:\n" : "Trekkings en el mapa:\n") + t.map(p => `• ${p.nombre}: ${p.dificultad}, ${p.duracion}`).join("\n")), "bot");
+    }
+    if (has(q, "balneario", "arroyo", "rio", "agua", "banar", "pozon", "nadar")) return add(esc("Arroyos y balnearios:\n" + LUGARES.filter(p => p.cat === "balneario").map(p => `• ${p.nombre}: ${p.zona}`).join("\n")), "bot");
+    if (has(q, "llueve", "lluvia", "plan b", "frio", "refresca")) return add(esc("Plan B con lluvia, según el mapa:\n• Villa Ventana: casas de té, cervecerías y artesanos\n• Saldungaray: Fortín Pavón y el cementerio de Salamone\n• Centro de Sierra de la Ventana: paseo y gastronomía\nPara el pronóstico o algo más actualizado, preguntale a Claude 👇"), "bot", extras(texto));
+    // 3) No lo sabe: ofrecer Claude / Google
+    add(esc("Eso no lo tengo en los datos del mapa. Te armé la pregunta con el contexto del viaje para que Claude la busque en la web:"), "bot", extras(texto));
+  }
+
+  const SUG = ["¿Cuál entra en el presupuesto?", "¿Qué cabaña tiene pileta climatizada?", "Trekkings fáciles", "¿Qué falta confirmar en Hueney Ruca?", "Supermercados", "¿Qué hacemos si llueve?", "Restaurantes vegetarianos"];
+  SUG.forEach(s => { const b = document.createElement("button"); b.type = "button"; b.textContent = s; b.onclick = () => enviar(s); $("sugs").appendChild(b); });
+
+  function enviar(t) {
+    t = t.trim(); if (!t) return;
+    add(esc(t), "me");
+    $("chatIn").value = "";
+    setTimeout(() => responder(t), 250);
+  }
+  $("chatForm").addEventListener("submit", e => { e.preventDefault(); enviar($("chatIn").value); });
+  $("chatBtn").onclick = () => { $("chat").classList.toggle("open"); if ($("chat").classList.contains("open")) $("chatIn").focus(); };
+  $("chatX").onclick = () => $("chat").classList.remove("open");
+  add("¡Hola! Preguntame sobre las cabañas, los trekkings, balnearios o supermercados del mapa. Si es algo que no tengo (clima, restaurantes, eventos de Carnaval), te paso la pregunta lista para que Claude la busque en la web.", "bot");
+}
 </script>
 </body>
 </html>
