@@ -734,7 +734,42 @@ document.getElementById("toggle").onclick = () => document.getElementById("sideb
     return todos.filter(p => norm(p.nombre).split(" ").filter(w => w.length > 3 && !STOP.has(w)).some(w => q.includes(w)));
   }
 
+  // Servicios por los que se puede preguntar (busca en "incluye" y en el texto del equipamiento)
+  const SERVICIOS = [
+    { label: "parrilla", w: ["parrilla", "asado"], key: "parrilla", re: /parrilla/ },
+    { label: "Wi-Fi", w: ["wifi", "wi fi", "internet"], key: "wifi", re: /wi ?fi/ },
+    { label: "cochera / estacionamiento", w: ["cochera", "estacionamiento", "garage", "garaje"], key: "cochera", re: /cochera|estacionamiento/ },
+    { label: "aire acondicionado", w: ["aire acond", "acondicionado", "aire frio", "a a "], key: "aire", re: /aire acondicionado|a a frio/ },
+    { label: "cocina", w: ["cocina", "cocinar", "kitchenette", "horno", "hornalla"], key: "cocina", re: /cocina|kitchenette/ },
+    { label: "ropa blanca", w: ["ropa blanca", "sabana", "toalla", "ropa de cama"], key: "ropaBlanca", re: /ropa blanca|ropa de cama/ },
+    { label: "desayuno", w: ["desayuno"], key: "desayuno", re: /desayuno/ },
+    { label: "hidromasaje", w: ["hidro", "jacuzzi"], re: /hidromasaje/ },
+    { label: "sala de juegos", w: ["juegos"], re: /sala de juegos/ },
+    { label: "calefacción", w: ["calefac", "estufa", "tiro balanceado"], re: /tiro balanceado|calefac/ },
+    { label: "TV", w: [" tv", "tele", "smart"], re: /\btv\b|lcd|smart/ },
+    { label: "parque / verde", w: ["parque", "verde", "jardin"], re: /parque|jardin/ }
+  ];
+  const servEn = q => SERVICIOS.filter(sv => sv.w.some(w => (" " + q + " ").includes(w)));
+  function tiene(a, sv) {
+    const v = sv.key ? a.incluye?.[sv.key] : undefined;
+    const txt = norm([a.equipamiento, a.precioNota, ...(a.opciones || []).map(o => o.nombre)].join(" "));
+    if (v === false) return "no";
+    if (v === true || typeof v === "string" || sv.re.test(txt)) return "si";
+    return "?";
+  }
+  function respServicio(sv) {
+    const lista = ALOJAMIENTOS.filter(a => a.grupo !== "descartado");
+    const si = lista.filter(a => tiene(a, sv) === "si"), no = lista.filter(a => tiene(a, sv) === "no"), nose = lista.filter(a => tiene(a, sv) === "?");
+    const det = a => { const v = sv.key ? a.incluye?.[sv.key] : null; return typeof v === "string" ? ` (${v})` : ""; };
+    let t = si.length ? `Con ${sv.label}:\n` + si.map(a => `• ${a.nombre}${det(a)}`).join("\n") : `Ninguna cabaña cargada confirma ${sv.label}.`;
+    if (no.length) t += `\n\nSin ${sv.label}: ` + no.map(a => a.nombre).join(", ");
+    if (nose.length) t += `\n\nA confirmar (${nose.length}): ` + nose.map(a => a.nombre).join(", ");
+    return t;
+  }
+
   function fichaAloj(a, q) {
+    const svs = servEn(q);
+    if (svs.length && !has(q, "pileta")) return svs.map(sv => { const r = tiene(a, sv); return `${a.nombre}: ${sv.label} ${r === "si" ? "✅ sí" : r === "no" ? "❌ no" : "❓ a confirmar"}.`; }).join("\n");
     const pp = a.precioTotal ? fmt(a.precioTotal / VIAJE.personas) : "—";
     const entra = a.precioTotal ? (a.precioTotal <= VIAJE.topeTotal ? "✅ entra en el presupuesto" : `⛔ se pasa ${fmt(a.precioTotal - VIAJE.topeTotal)}`) : "sin precio";
     if (has(q, "tarifa", "precio", "cuanto", "sale", "cuesta", "noche", "valor")) return `${a.nombre}: ${a.precioTotal ? fmt(a.precioTotal) + " total 4 noches (" + pp + " p/p), " + entra : "sin precio todavía"}.${a.precioNota ? "\n" + a.precioNota : ""}${(a.opciones || []).map(o => "\n" + o.nombre + ": " + fmt(o.total)).join("")}`;
@@ -773,6 +808,7 @@ document.getElementById("toggle").onclick = () => document.getElementById("sideb
       const c = ALOJAMIENTOS.filter(a => norm(a.pileta).startsWith("climatiz"));
       return add(esc(c.length ? "Con pileta climatizada confirmada: " + c.map(a => a.nombre).join(", ") : "Ninguna de las cabañas cargadas tiene pileta climatizada confirmada todavía:\n" + ALOJAMIENTOS.map(a => `• ${a.nombre}: ${a.pileta}`).join("\n")), "bot");
     }
+    if (!has(q, "pileta")) { const svs = servEn(q); if (svs.length) return svs.forEach(sv => add(esc(respServicio(sv)), "bot")); }
     if (has(q, "pileta")) return add(esc(ALOJAMIENTOS.map(a => `• ${a.nombre}: ${a.pileta}`).join("\n")), "bot");
     if (has(q, "cuantas", "todas", "lista", "cabanas", "alojamientos", "opciones", "descartad", "respond", "contest")) {
       const g = { directa: "Respondieron", online: "Solo tarifa online", contacto: "Sin respuesta", descartado: "Descartadas" };
@@ -793,7 +829,7 @@ document.getElementById("toggle").onclick = () => document.getElementById("sideb
     add(esc("Eso no lo tengo en los datos del mapa. Te armé la pregunta con el contexto del viaje para que Claude la busque en la web:"), "bot", extras(texto));
   }
 
-  const SUG = ["¿Cuál entra en el presupuesto?", "¿Qué cabaña tiene pileta climatizada?", "Trekkings fáciles", "¿Qué falta confirmar en Hueney Ruca?", "Supermercados", "¿Qué hacemos si llueve?", "Restaurantes vegetarianos"];
+  const SUG = ["¿Cuál entra en el presupuesto?", "¿Qué cabaña tiene pileta climatizada?", "¿Cuáles tienen parrilla?", "Trekkings fáciles", "¿Qué falta confirmar en Hueney Ruca?", "Supermercados", "¿Qué hacemos si llueve?", "Restaurantes vegetarianos"];
   SUG.forEach(s => { const b = document.createElement("button"); b.type = "button"; b.textContent = s; b.onclick = () => enviar(s); $("sugs").appendChild(b); });
 
   function enviar(t) {
